@@ -97,7 +97,8 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
                 status = (await blobClient.GetPropertiesAsync(cancellationToken: cancellationToken)
                                           .NoSync()).Value.CopyStatus;
 
-                _logger.LogDebug("Waiting on copy {uri} to finish...", GetSafeUri(blobClient.Uri));
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug("Waiting on copy {uri} to finish...", GetSafeUri(blobClient.Uri));
             }
         }
 
