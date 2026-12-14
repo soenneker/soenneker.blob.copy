@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Linq;
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
@@ -34,25 +33,27 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
             return null;
         }
 
-        _logger.LogInformation("File transfer started: {source} to {target}", GetSafeUri(source.Uri), GetSafeUri(target.Uri));
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("File transfer started: {source} to {target}", GetSafeUri(source.Uri), GetSafeUri(target.Uri));
 
-        if (!await target.GetParentBlobContainerClient()
+        BlobContainerClient container = target.GetParentBlobContainerClient();
+        if (!await container
                          .ExistsAsync(cancellationToken)
                          .NoSync())
         {
-            await target.GetParentBlobContainerClient()
-                        .CreateIfNotExistsAsync(cancellationToken: cancellationToken)
+            await container
+                .CreateIfNotExistsAsync(cancellationToken: cancellationToken)
                         .NoSync();
         }
 
-        // Delete target if exists
         if (await target.ExistsAsync(cancellationToken)
                         .NoSync())
         {
             if (!await ShouldCopy(source, target, cancellationToken)
                     .NoSync())
             {
-                _logger.LogInformation("Skipping copy from {source} to {target}.", source.Uri.AbsolutePath, target.Uri.AbsolutePath);
+                if (_logger.IsEnabled(LogLevel.Information))
+                    _logger.LogInformation("Skipping copy from {source} to {target}.", source.Uri.AbsolutePath, target.Uri.AbsolutePath);
                 return null;
             }
 
@@ -68,7 +69,8 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
         await GetBlobCopyStatus(target, cancellationToken)
             .NoSync();
 
-        _logger.LogInformation("File transfer from {source} to {target} completed", GetSafeUri(source.Uri), GetSafeUri(target.Uri));
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("File transfer from {source} to {target} completed", GetSafeUri(source.Uri), GetSafeUri(target.Uri));
 
         return result;
     }
@@ -129,7 +131,7 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
             byte[]? sourceHash = blobAProperties.Value.ContentHash;
             byte[]? targetHash = blobBProperties.Value.ContentHash;
 
-            if (sourceHash is { Length: > 0 } && targetHash is { Length: > 0 } && sourceHash.SequenceEqual(targetHash))
+            if (sourceHash is { Length: > 0 } && targetHash is { Length: > 0 } && sourceHash.AsSpan().SequenceEqual(targetHash))
             {
                 _logger.LogInformation("Skipping copy because source and destination content hashes match");
                 return false;
