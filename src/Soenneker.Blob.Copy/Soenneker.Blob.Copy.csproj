@@ -47,6 +47,6 @@
         <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
         <PackageReference Include="Soenneker.Extensions.Task" Version="11.0.150" />
         <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.142" />
-        <PackageReference Include="Soenneker.Utils.Delay" Version="11.0.122" />
+        <PackageReference Include="Soenneker.Utils.Delay" Version="11.0.123" />
     </ItemGroup>
 </Project>
