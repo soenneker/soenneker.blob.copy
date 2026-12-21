@@ -17,6 +17,24 @@ namespace Soenneker.Blob.Copy;
 /// <inheritdoc cref="IBlobCopyUtil"/>
 public sealed class BlobCopyUtil : IBlobCopyUtil
 {
+    private static readonly Action<ILogger, string, Exception?> _logMissing =
+        LoggerMessage.Define<string>(LogLevel.Error, default, "Attempted to copy a blob that does not exist: {source}", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, string, Exception?> _logStarted =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "File transfer started: {source} to {target}", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, string, Exception?> _logSkipped =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "Skipping copy from {source} to {target}.", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, string, Exception?> _logCompleted =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "File transfer from {source} to {target} completed", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logWaiting =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Waiting on copy {uri} to finish...", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly Action<ILogger, string, Exception?> _logSameBlob =
+        LoggerMessage.Define<string>(LogLevel.Warning, default, "Skipping a copy whose source and destination are the same blob: {uri}", new LogDefineOptions { SkipEnabledCheck = true });
+
     private readonly ILogger<BlobCopyUtil> _logger;
 
     public BlobCopyUtil(ILogger<BlobCopyUtil> logger)
@@ -29,12 +47,13 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
         if (!await source.ExistsAsync(cancellationToken)
                          .NoSync())
         {
-            _logger.LogError("Attempted to copy a blob that does not exist: {source}", GetSafeUri(source.Uri));
+            if (_logger.IsEnabled(LogLevel.Error))
+                _logMissing(_logger, GetSafeUri(source.Uri), null);
             return null;
         }
 
         if (_logger.IsEnabled(LogLevel.Information))
-            _logger.LogInformation("File transfer started: {source} to {target}", GetSafeUri(source.Uri), GetSafeUri(target.Uri));
+            _logStarted(_logger, GetSafeUri(source.Uri), GetSafeUri(target.Uri), null);
 
         BlobContainerClient container = target.GetParentBlobContainerClient();
         if (!await container
@@ -53,7 +72,7 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
                     .NoSync())
             {
                 if (_logger.IsEnabled(LogLevel.Information))
-                    _logger.LogInformation("Skipping copy from {source} to {target}.", source.Uri.AbsolutePath, target.Uri.AbsolutePath);
+                    _logSkipped(_logger, source.Uri.AbsolutePath, target.Uri.AbsolutePath, null);
                 return null;
             }
 
@@ -70,7 +89,7 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
             .NoSync();
 
         if (_logger.IsEnabled(LogLevel.Information))
-            _logger.LogInformation("File transfer from {source} to {target} completed", GetSafeUri(source.Uri), GetSafeUri(target.Uri));
+            _logCompleted(_logger, GetSafeUri(source.Uri), GetSafeUri(target.Uri), null);
 
         return result;
     }
@@ -100,7 +119,7 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
                                           .NoSync()).Value.CopyStatus;
 
                 if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.LogDebug("Waiting on copy {uri} to finish...", GetSafeUri(blobClient.Uri));
+                    _logWaiting(_logger, GetSafeUri(blobClient.Uri), null);
             }
         }
 
@@ -118,7 +137,8 @@ public sealed class BlobCopyUtil : IBlobCopyUtil
         if (string.Equals(blobA.Uri.Host, blobB.Uri.Host, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(blobA.Uri.AbsolutePath, blobB.Uri.AbsolutePath, StringComparison.Ordinal))
         {
-            _logger.LogWarning("Skipping a copy whose source and destination are the same blob: {uri}", GetSafeUri(blobA.Uri));
+            if (_logger.IsEnabled(LogLevel.Warning))
+                _logSameBlob(_logger, GetSafeUri(blobA.Uri), null);
             return false;
         }
 
